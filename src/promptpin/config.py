@@ -20,6 +20,8 @@ class Config:
     envs: list[str] = field(default_factory=lambda: ["dev", "staging", "production"])
     log_sample_rate: float = 1.0
     auto_commit_deploys: bool = True
+    # env -> [{"suite", "metric", "min"}]: recorded evals a deploy requires
+    deploy_gates: dict[str, list[dict]] = field(default_factory=dict)
 
     @classmethod
     def load(cls, repo_root: Path) -> Config:
@@ -37,6 +39,7 @@ class Config:
             envs=list(data.get("envs", ["dev", "staging", "production"])),
             log_sample_rate=sample_rate,
             auto_commit_deploys=bool(data.get("auto_commit_deploys", True)),
+            deploy_gates=_parse_gates(data.get("deploy_gates") or {}),
         )
 
     def dump(self) -> str:
@@ -49,6 +52,34 @@ class Config:
             },
             sort_keys=False,
         )
+
+
+def _parse_gates(raw: object) -> dict[str, list[dict]]:
+    where = f"{CONFIG_FILENAME}: deploy_gates"
+    if not isinstance(raw, dict):
+        raise ValueError(f"{where} must map env -> list of {{suite, metric, min}}")
+    gates: dict[str, list[dict]] = {}
+    for env, items in raw.items():
+        if not isinstance(items, list):
+            raise ValueError(f"{where}.{env} must be a list of {{suite, metric, min}}")
+        gates[str(env)] = []
+        for g in items:
+            ok = (
+                isinstance(g, dict)
+                and isinstance(g.get("suite"), str)
+                and isinstance(g.get("metric"), str)
+                and isinstance(g.get("min"), (int, float))
+                and not isinstance(g.get("min"), bool)
+            )
+            if not ok:
+                raise ValueError(
+                    f"{where}.{env}: each gate needs suite (text), metric (text), min (number);"
+                    f" got {g!r}"
+                )
+            gates[str(env)].append(
+                {"suite": g["suite"], "metric": g["metric"], "min": float(g["min"])}
+            )
+    return gates
 
 
 def state_dir(repo_root: Path) -> Path:

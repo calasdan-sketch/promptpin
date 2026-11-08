@@ -227,6 +227,40 @@ def export_bundle(repo_root: Path, env: str, out_dir: Path) -> dict:
     return {"env": env, "out": str(out_dir), "prompts": sorted(manifest_prompts)}
 
 
+def gate_failures(top: Path, cfg: Config, env: str, name: str, ref: str, sha: str) -> list[str]:
+    """Unmet ``deploy_gates`` for ``env``: the latest record per (suite, metric)
+    for this prompt at ``sha`` must be >= min. Missing evidence fails.
+
+    Gates check recorded evidence; they cannot prove the evidence is real.
+    """
+    gates = cfg.deploy_gates.get(env, [])
+    if not gates:
+        return []
+    conn = statedb.connect(top)
+    try:
+        rows = statedb.evals_for_sha(conn, name, sha)  # newest first
+    finally:
+        conn.close()
+    latest: dict[tuple[str, str], float] = {}
+    for r in rows:
+        latest.setdefault((r["suite"], r["metric"]), r["value"])
+    failures = []
+    for g in gates:
+        value = latest.get((g["suite"], g["metric"]))
+        if value is None:
+            failures.append(
+                f"missing eval suite={g['suite']} metric={g['metric']} (needs >= {g['min']}). "
+                f"Record it: promptpin eval record --prompt {name} --ref {ref}"
+                f" --suite {g['suite']} --dataset-sha <dataset-hash> --metric {g['metric']}=<value>"
+            )
+        elif value < g["min"]:
+            failures.append(
+                f"latest eval suite={g['suite']} metric={g['metric']} is {value}"
+                f" (needs >= {g['min']})"
+            )
+    return failures
+
+
 def deploy(
     repo_root: Path,
     name: str,
@@ -235,11 +269,17 @@ def deploy(
     note: str = "",
     commit: bool | None = None,
     actor: str | None = None,
+    override_gate: str | None = None,
+    check_gates: bool = True,
 ) -> dict:
     """Pin ``name@ref`` to ``env``. Returns a summary dict.
 
     Resolution, lock update, and ledger append happen under the deploy mutex,
     so concurrent deploys cannot interleave a read-modify-write.
+
+    ``deploy_gates`` for ``env`` must pass, unless ``override_gate`` gives a
+    reason; the reason is then stored in the ledger and lock note.
+    ``check_gates=False`` is used by rollback (restoring a previous pin).
     """
     top = gitutil.ensure_repo(repo_root)
     cfg = Config.load(top)
@@ -264,6 +304,19 @@ def deploy(
         raise DeployError(
             f"prompt {name!r} has no file in {cfg.prompts_dir}/ at {display_ref} ({sha[:7]}).{hint}"
         ) from None
+    if override_gate is not None and not override_gate.strip():
+        raise DeployError("--override-gate needs a reason")
+    failures = gate_failures(top, cfg, env, name, ref, sha) if check_gates else []
+    if failures and override_gate is None:
+        raise DeployError(
+            f"deploy gate for {env!r} blocked {name}@{display_ref} ({sha[:7]}):\n  "
+            + "\n  ".join(failures)
+            + '\n(deploy anyway with --override-gate "reason"; the reason is recorded)'
+        )
+    if failures:
+        override = f"[gate override: {override_gate.strip()}]"
+        note = f"{note} {override}" if note else override
+
     # Record the canonical version tag when the ref is one — whether the
     # user wrote `v3`, `3`, or the full `promptpin/<name>@v3`. The recorded
     # tag powers `status`'s tag-moved/tag-deleted drift detection.
@@ -356,6 +409,7 @@ def rollback(
         note=note or f"rollback from {prev['ref']}",
         commit=commit,
         actor=actor,
+        check_gates=False,
     )
     result["rolled_back_from"] = prev["resolved_sha"]
     return result

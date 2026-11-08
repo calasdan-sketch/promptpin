@@ -67,6 +67,29 @@ promptpin eval record --prompt summarizer --ref v13 \
   --metric accuracy=0.91 --metric latency_p50_ms=180
 ```
 
+### Deploy gates: no eval evidence, no deploy
+
+```yaml
+# promptpin.yaml
+deploy_gates:
+  production:
+    - {suite: nightly, metric: accuracy, min: 0.9}
+```
+
+`promptpin deploy` to `production` now requires a recorded eval for that
+prompt at the exact SHA being deployed. The **latest** record per
+(suite, metric) must be at or above `min`: a newer failing score blocks even
+if an older one passed. Missing evidence blocks too, and the error prints the
+`promptpin eval record` command to run. Exit code is 1.
+
+`--override-gate "reason"` deploys anyway. The reason is stored in the deploy
+ledger and the lock-file note, so it shows up in `history` and `audit`.
+`rollback` does not check gates: it restores a pin the env already had.
+
+Gates check recorded evidence; they cannot prove the evidence is real (see
+Limitations). Evals live in the local `.promptpin/state.db`, so the gate only
+sees evals recorded on the machine that runs the deploy.
+
 ### Runtime: serve pinned prompts, log what served
 
 ```bash

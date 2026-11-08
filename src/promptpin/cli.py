@@ -223,6 +223,7 @@ def cmd_deploy(args) -> int:
         args.env,
         note=args.note or "",
         commit=(not args.no_commit),
+        override_gate=args.override_gate,
     )
     print(f"pinned {name}@{result['display_ref']} → {sha7(result['sha'])} on {args.env}")
     if result["previous_sha"]:
@@ -513,9 +514,10 @@ def cmd_audit(args) -> int:
             ts = datetime.datetime.fromtimestamp(r["ts"], datetime.timezone.utc).strftime(
                 "%Y-%m-%d"
             )
+            note = f" — {r['note']}" if r["note"] else ""
             print(
                 f"  {ts} {r['env']:12} {r['prompt']:20} {r['ref']:20}"
-                f" → {r['resolved_sha'][:7]} by {r['actor']}"
+                f" → {r['resolved_sha'][:7]} by {r['actor']}{note}"
             )
     return 0
 
@@ -569,6 +571,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--env", required=True)
     s.add_argument("--note", default="")
     s.add_argument("--no-commit", action="store_true", help="don't commit promptpin.lock")
+    s.add_argument(
+        "--override-gate", metavar="REASON", help="deploy despite failed gates; reason is recorded"
+    )
     s.set_defaults(func=cmd_deploy)
 
     s = sub.add_parser("rollback", help="redeploy the previous pin for an env")
