@@ -183,7 +183,7 @@ evals, serving log) and the deploy mutex.
 
 ```bash
 pip install -e ".[dev]"
-pytest            # 105 tests
+pytest
 ruff check src tests
 ruff format --check src tests
 ```
