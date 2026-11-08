@@ -3,10 +3,11 @@
 Design: synchronous, no threads, no network (stdlib + PyYAML only).
 ``resolve`` reads the committed ``promptpin.lock`` (versions pinned at
 deploy time — nothing on the request hot path). ``log_serve`` appends one
-row to the local SQLite database; a local append is microseconds, so it
-runs inline rather than in a background thread (threads in user processes
-break under fork/gevent/serverless freeze — async batching is intentionally
-not the default).
+row to the local SQLite database inline, rather than in a background thread
+(threads in user processes break under fork/gevent/serverless freeze —
+async batching is intentionally not the default). Each call opens, inserts
+and commits; measure with ``tests/bench_log_serve.py`` (a few ms per call
+on a desktop SSD, dominated by the commit).
 
 Sampling: pass ``sample_rate`` (0..1); calls are dropped probabilistically
 *before* touching the database.

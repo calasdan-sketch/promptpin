@@ -122,6 +122,14 @@ log_serve("./state.db", prompt="classifier", sha=p["sha"],
           model=p["model"], request_id=req.id, latency_ms=elapsed_ms)
 ```
 
+`log_serve` runs inline: each call opens the database, inserts one row and
+commits. Measured with `python tests/bench_log_serve.py` on a Windows 11
+desktop SSD (Python 3.11, SQLite 3.53): about 5 ms p50 and 6-7 ms p95 per
+call. Your numbers depend on disk and OS; measure before putting it on a hot
+path, and use `sample_rate` to log a fraction of requests. It never raises on
+storage errors and waits at most ~50 ms for a locked database: it warns and
+returns `False`, so a logging problem cannot break the request.
+
 ```bash
 promptpin log stats --prompt classifier --env production --since 24h
 # which SHA served how many requests, avg latency, error rate per version

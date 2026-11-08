@@ -180,3 +180,10 @@ def test_client_log_serve_unwritable_path_returns_false(tmp_path):
     blocker.write_text("not a dir")
     with pytest.warns(RuntimeWarning):
         assert log_serve(blocker / "state.db", prompt="c", sha="s") is False
+
+
+def test_client_docs_make_no_unmeasured_speed_claim():
+    from promptpin import client
+
+    assert "microsecond" not in client.__doc__
+    assert "microsecond" not in client.log_serve.__doc__
