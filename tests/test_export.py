@@ -105,3 +105,23 @@ def test_release_warns_on_dirty_prompt_file(prompt_repo, capsys):
     rc = main(["--repo", str(prompt_repo), "release", "classifier"])
     assert rc == 0  # warns, does not block
     assert "uncommitted changes" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("bad", ["../secret.md", "sub/../../secret.md", "ABSOLUTE"])
+def test_load_bundle_rejects_paths_outside_the_bundle(tmp_path, bad):
+    import hashlib
+
+    secret = tmp_path / "secret.md"
+    secret.write_text("hello", encoding="utf-8")
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    file_ref = str(secret.resolve()) if bad == "ABSOLUTE" else bad
+    manifest = {
+        "env": "production",
+        "prompts": {
+            "p": {"file": file_ref, "template_sha256": hashlib.sha256(b"hello").hexdigest()}
+        },
+    }
+    (bundle / "manifest.yaml").write_text(yaml.safe_dump(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="outside the bundle"):
+        load_bundle(bundle)
