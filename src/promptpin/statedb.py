@@ -160,7 +160,7 @@ def record_eval(
 
 def evals_for_sha(conn: sqlite3.Connection, prompt: str, sha: str) -> list[sqlite3.Row]:
     return conn.execute(
-        "SELECT * FROM evals WHERE prompt = ? AND resolved_sha = ? ORDER BY ts DESC",
+        "SELECT * FROM evals WHERE prompt = ? AND resolved_sha = ? ORDER BY ts DESC, id DESC",
         (prompt, sha),
     ).fetchall()
 
@@ -173,7 +173,7 @@ def evals_for_prompt(
     if ref:
         query += " AND ref = ?"
         args.append(ref)
-    query += " ORDER BY ts DESC LIMIT ?"
+    query += " ORDER BY ts DESC, id DESC LIMIT ?"
     args.append(limit)
     return conn.execute(query, args).fetchall()
 

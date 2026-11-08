@@ -7,6 +7,7 @@ the working tree) rather than relying on process cwd.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -70,7 +71,9 @@ def resolve_ref(repo: Path, ref: str) -> tuple[str, bool]:
     sha = proc.stdout.strip()
 
     # A ref is mutable if it is not a tag and not a raw SHA.
-    is_sha = len(ref) in (7, 40) and all(c in "0123456789abcdef" for c in ref.lower())
+    is_sha = len(ref) >= 4 and sha.startswith(ref.lower()) and all(
+        c in "0123456789abcdef" for c in ref.lower()
+    )
     tag_proc = _run(repo, "tag", "--points-at", sha)
     is_tag = ref in tag_proc.stdout.split()
     is_mutable = not (is_sha or is_tag)
@@ -97,7 +100,12 @@ def resolve_prompt_ref(repo: Path, prompt: str, ref: str) -> tuple[str, str, boo
         sha, _ = resolve_ref(repo, tag)
         return sha, f"latest→{tag}", True
     immutable_tag = False
-    if ref.startswith("v") or ref.isdigit():
+    # Only `v<N>` / `<N>` name versions — a branch like `very-new` must not be
+    # rewritten into a tag. A bare number that is not a released version may
+    # be an all-digit short SHA, so fall through and resolve it as a commit.
+    if re.fullmatch(r"v?\d+", ref) and (
+        ref.startswith("v") or tag_name(prompt, ref) in list_version_tags(repo, prompt)
+    ):
         ref = tag_name(prompt, ref)
         display = ref
         immutable_tag = True

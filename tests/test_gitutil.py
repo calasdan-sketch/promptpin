@@ -101,3 +101,19 @@ def test_show_file_missing_at_commit_raises(prompt_repo):
     sha = gitutil.head_sha(prompt_repo)
     with pytest.raises(VersionNotFoundError, match="does not exist"):
         gitutil.show_file(prompt_repo, sha, "prompts/never-existed.yaml")
+
+
+def test_branch_starting_with_v_is_not_a_version(prompt_repo):
+    import subprocess
+
+    subprocess.run(
+        ["git", "branch", "very-new", "HEAD"], cwd=prompt_repo, check=True, capture_output=True
+    )
+    sha, display, mutable = gitutil.resolve_prompt_ref(prompt_repo, "classifier", "very-new")
+    assert sha == gitutil.head_sha(prompt_repo) and display == "very-new" and mutable
+
+
+def test_any_length_sha_prefix_is_immutable(prompt_repo):
+    sha = gitutil.head_sha(prompt_repo)
+    got, _, mutable = gitutil.resolve_prompt_ref(prompt_repo, "classifier", sha[:12])
+    assert got == sha and not mutable
