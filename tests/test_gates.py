@@ -6,7 +6,7 @@ from promptpin import deploys, gitutil, statedb
 from promptpin.cli import main
 from promptpin.config import Config
 from promptpin.errors import DeployError
-from tests.conftest import release
+from tests.conftest import CLASSIFIER_V2, commit_prompt, release
 
 GATES = (
     "deploy_gates:\n"
@@ -99,4 +99,45 @@ def test_empty_override_reason_rejected(prompt_repo):
 def test_bad_gate_config_rejected(tmp_path, bad):
     (tmp_path / "promptpin.yaml").write_text(bad, encoding="utf-8")
     with pytest.raises(ValueError, match="deploy_gates"):
+        Config.load(tmp_path)
+
+
+PROMOTE = "promote_from:\n  production: staging\n"
+
+
+def _promo_repo(repo):
+    (repo / "promptpin.yaml").write_text(PROMOTE, encoding="utf-8")
+    release(repo, "classifier", "v1")
+    deploys.deploy(repo, "classifier", "v1", "staging")
+    commit_prompt(repo, "classifier", CLASSIFIER_V2, "v2 text")
+    release(repo, "classifier", "v2")
+
+
+def test_production_requires_sha_pinned_in_staging(prompt_repo):
+    _promo_repo(prompt_repo)
+    with pytest.raises(DeployError, match="staging"):
+        deploys.deploy(prompt_repo, "classifier", "v2", "production")
+    deploys.deploy(prompt_repo, "classifier", "v1", "production")  # v1 is in staging
+    deploys.deploy(prompt_repo, "classifier", "v2", "staging")
+    assert deploys.deploy(prompt_repo, "classifier", "v2", "production")["sha"]
+
+
+def test_promotion_without_any_staging_pin_blocks(prompt_repo):
+    (prompt_repo / "promptpin.yaml").write_text(PROMOTE, encoding="utf-8")
+    release(prompt_repo, "classifier", "v1")
+    with pytest.raises(DeployError, match="not pinned in 'staging'"):
+        deploys.deploy(prompt_repo, "classifier", "v1", "production")
+
+
+def test_promotion_override_records_reason(prompt_repo):
+    _promo_repo(prompt_repo)
+    deploys.deploy(prompt_repo, "classifier", "v2", "production", override_gate="staging is down")
+    pin = deploys.read_lock(prompt_repo)["production"]["classifier"]
+    assert "gate override: staging is down" in pin.note
+
+
+@pytest.mark.parametrize("bad", ["promote_from: staging\n", "promote_from:\n  production: [a]\n"])
+def test_bad_promote_from_rejected(tmp_path, bad):
+    (tmp_path / "promptpin.yaml").write_text(bad, encoding="utf-8")
+    with pytest.raises(ValueError, match="promote_from"):
         Config.load(tmp_path)

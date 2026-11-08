@@ -228,14 +228,27 @@ def export_bundle(repo_root: Path, env: str, out_dir: Path) -> dict:
 
 
 def gate_failures(top: Path, cfg: Config, env: str, name: str, ref: str, sha: str) -> list[str]:
-    """Unmet ``deploy_gates`` for ``env``: the latest record per (suite, metric)
-    for this prompt at ``sha`` must be >= min. Missing evidence fails.
+    """Unmet gates for ``env``.
+
+    ``promote_from``: ``sha`` must be the current pin in the source env.
+    ``deploy_gates``: the latest record per (suite, metric) for this prompt at
+    ``sha`` must be >= min. Missing evidence fails.
 
     Gates check recorded evidence; they cannot prove the evidence is real.
     """
+    failures = []
+    source = cfg.promote_from.get(env)
+    if source:
+        staged = read_lock(top).get(source, {}).get(name)
+        if staged is None or staged.sha != sha:
+            now = f"pinned there: {staged.sha[:7]}" if staged else "nothing pinned there"
+            failures.append(
+                f"{sha[:7]} is not pinned in {source!r} ({now}); {env} only accepts"
+                f" the {source} pin. Deploy it to {source} first."
+            )
     gates = cfg.deploy_gates.get(env, [])
     if not gates:
-        return []
+        return failures
     conn = statedb.connect(top)
     try:
         rows = statedb.evals_for_sha(conn, name, sha)  # newest first
@@ -244,7 +257,6 @@ def gate_failures(top: Path, cfg: Config, env: str, name: str, ref: str, sha: st
     latest: dict[tuple[str, str], float] = {}
     for r in rows:
         latest.setdefault((r["suite"], r["metric"]), r["value"])
-    failures = []
     for g in gates:
         value = latest.get((g["suite"], g["metric"]))
         if value is None:

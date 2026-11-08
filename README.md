@@ -86,6 +86,17 @@ if an older one passed. Missing evidence blocks too, and the error prints the
 ledger and the lock-file note, so it shows up in `history` and `audit`.
 `rollback` does not check gates: it restores a pin the env already had.
 
+To stop deploys that skip staging, add a promotion rule:
+
+```yaml
+promote_from:
+  production: staging
+```
+
+`production` then only accepts the SHA that is **currently** pinned in
+`staging` for that prompt (per `promptpin.lock`). Earlier staging pins do not
+count. The same `--override-gate "reason"` escape hatch applies.
+
 Gates check recorded evidence; they cannot prove the evidence is real (see
 Limitations). Evals live in the local `.promptpin/state.db`, so the gate only
 sees evals recorded on the machine that runs the deploy.

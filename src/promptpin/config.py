@@ -22,6 +22,8 @@ class Config:
     auto_commit_deploys: bool = True
     # env -> [{"suite", "metric", "min"}]: recorded evals a deploy requires
     deploy_gates: dict[str, list[dict]] = field(default_factory=dict)
+    # target env -> source env: target only accepts the SHA currently pinned in source
+    promote_from: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def load(cls, repo_root: Path) -> Config:
@@ -40,6 +42,7 @@ class Config:
             log_sample_rate=sample_rate,
             auto_commit_deploys=bool(data.get("auto_commit_deploys", True)),
             deploy_gates=_parse_gates(data.get("deploy_gates") or {}),
+            promote_from=_parse_promote_from(data.get("promote_from") or {}),
         )
 
     def dump(self) -> str:
@@ -80,6 +83,18 @@ def _parse_gates(raw: object) -> dict[str, list[dict]]:
                 {"suite": g["suite"], "metric": g["metric"], "min": float(g["min"])}
             )
     return gates
+
+
+def _parse_promote_from(raw: object) -> dict[str, str]:
+    ok = isinstance(raw, dict) and all(
+        isinstance(k, str) and isinstance(v, str) for k, v in raw.items()
+    )
+    if not ok:
+        raise ValueError(
+            f"{CONFIG_FILENAME}: promote_from must map target env -> source env,"
+            " e.g. {production: staging}"
+        )
+    return dict(raw)
 
 
 def state_dir(repo_root: Path) -> Path:
