@@ -155,3 +155,28 @@ def test_resolve_accepts_exported_manifest(prompt_repo, tmp_path):
         resolve(out, "staging", "classifier")
     with pytest.raises(KeyError):
         resolve(out, "production", "nope")
+
+
+def test_client_log_serve_never_blocks_or_raises_on_locked_db(tmp_path):
+    import sqlite3
+
+    db = tmp_path / "state.db"
+    assert log_serve(db, prompt="c", sha="s") is True
+    holder = sqlite3.connect(db, isolation_level=None)
+    holder.execute("BEGIN EXCLUSIVE")
+    try:
+        start = time.perf_counter()
+        with pytest.warns(RuntimeWarning, match="promptpin"):
+            assert log_serve(db, prompt="c", sha="s") is False
+        assert time.perf_counter() - start < 0.2
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+    assert log_serve(db, prompt="c", sha="s") is True
+
+
+def test_client_log_serve_unwritable_path_returns_false(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("not a dir")
+    with pytest.warns(RuntimeWarning):
+        assert log_serve(blocker / "state.db", prompt="c", sha="s") is False

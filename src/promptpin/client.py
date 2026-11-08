@@ -15,6 +15,8 @@ Sampling: pass ``sample_rate`` (0..1); calls are dropped probabilistically
 from __future__ import annotations
 
 import random
+import sqlite3
+import warnings
 from pathlib import Path
 from re import Match
 
@@ -22,6 +24,9 @@ import yaml
 
 from promptpin import statedb
 from promptpin.registry import VARIABLE_RE
+
+_BUSY_TIMEOUT_S = 0.05  # sqlite's 5 s default would stall the request
+_SCHEMA_READY: set[str] = set()  # db paths whose schema this process created
 
 
 def resolve(lock_path: str | Path, env: str, prompt: str) -> dict:
@@ -110,24 +115,18 @@ def log_serve(
 ) -> bool:
     """Record that ``sha`` of ``prompt`` served a request.
 
-    Returns True when the event was recorded, False when dropped by sampling.
-    Synchronous local SQLite append — safe to call inline per request.
+    Returns True when the event was recorded, False when dropped by sampling
+    or when storage failed. Never raises on storage errors (locked database,
+    unwritable path): it warns and returns False, so logging cannot break or
+    stall the request. Waits at most ~50 ms for a busy database.
     """
     if not 0.0 <= sample_rate <= 1.0:
         raise ValueError("sample_rate must be between 0 and 1")
     if sample_rate < 1.0 and random.random() >= sample_rate:
         return False
-    import sqlite3
-
-    db_path = Path(db_path)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path)
     try:
-        conn.executescript(statedb.SCHEMA)
-        conn.execute(
-            "INSERT INTO serving (ts, env, prompt, sha, model, request_id,"
-            " latency_ms, tokens_in, tokens_out, error)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        _append_serve(
+            Path(db_path),
             (
                 statedb.utcnow(),
                 env,
@@ -141,7 +140,31 @@ def log_serve(
                 error,
             ),
         )
+    except (sqlite3.Error, OSError) as e:
+        warnings.warn(f"promptpin: serve not logged ({e})", RuntimeWarning, stacklevel=2)
+        return False
+    return True
+
+
+def _append_serve(db_path: Path, row: tuple) -> None:
+    key = str(db_path.resolve())
+    if key not in _SCHEMA_READY:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db_path, timeout=_BUSY_TIMEOUT_S)
+    try:
+        if key not in _SCHEMA_READY:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.executescript(statedb.SCHEMA)
+            _SCHEMA_READY.add(key)
+        conn.execute(
+            "INSERT INTO serving (ts, env, prompt, sha, model, request_id,"
+            " latency_ms, tokens_in, tokens_out, error)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            row,
+        )
         conn.commit()
+    except sqlite3.Error:
+        _SCHEMA_READY.discard(key)  # e.g. db file deleted: recreate next time
+        raise
     finally:
         conn.close()
-    return True
