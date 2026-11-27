@@ -225,7 +225,8 @@ def cmd_deploy(args) -> int:
         commit=(not args.no_commit),
         override_gate=args.override_gate,
     )
-    print(f"pinned {name}@{result['display_ref']} → {sha7(result['sha'])} on {args.env}")
+    shown = gitutil.short_ref(name, result["display_ref"])
+    print(f"pinned {name}@{shown} → {sha7(result['sha'])} on {args.env}")
     if result["previous_sha"]:
         print(f"  previous: {sha7(result['previous_sha'])}")
     else:

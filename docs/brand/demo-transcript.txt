@@ -14,7 +14,7 @@ released greeter@v1 → promptpin/greeter@v1 (06d43c4)
   model=gpt-4o-mini params={'temperature': 0.7}
 deploy it: promptpin deploy greeter@v1 --env <env>
 $ promptpin deploy greeter@v1 --env production
-pinned greeter@promptpin/greeter@v1 → 06d43c4 on production
+pinned greeter@v1 → 06d43c4 on production
   previous: (none — first deploy)
   model=gpt-4o-mini
   committed promptpin.lock as 79c4fed

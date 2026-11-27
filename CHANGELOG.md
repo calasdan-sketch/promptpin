@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 - 2026-11-27
+
+- `promptpin deploy` printed the pinned ref twice ("pinned greeter@promptpin/greeter@v1"); it now prints "pinned greeter@v1" (same fix in the gate-blocked message). History still records the full tag name.
+- Import order fixed; ruff format applied to src and tests.
+
 ## 0.1.3 - 2026-11-27
 
 - New: `promptpin --version`.

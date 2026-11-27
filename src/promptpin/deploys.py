@@ -321,7 +321,8 @@ def deploy(
     failures = gate_failures(top, cfg, env, name, ref, sha) if check_gates else []
     if failures and override_gate is None:
         raise DeployError(
-            f"deploy gate for {env!r} blocked {name}@{display_ref} ({sha[:7]}):\n  "
+            f"deploy gate for {env!r} blocked {name}@{gitutil.short_ref(name, display_ref)} "
+            f"({sha[:7]}):\n  "
             + "\n  ".join(failures)
             + '\n(deploy anyway with --override-gate "reason"; the reason is recorded)'
         )

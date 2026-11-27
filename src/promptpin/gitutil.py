@@ -84,6 +84,11 @@ def resolve_ref(repo: Path, ref: str) -> tuple[str, bool]:
     return sha, is_mutable
 
 
+def short_ref(prompt: str, display: str) -> str:
+    """``promptpin/greeter@v1`` -> ``v1`` so ``greeter@<ref>`` is not printed twice."""
+    return display.removeprefix(f"{TAG_PREFIX}/{prompt}@")
+
+
 def resolve_prompt_ref(repo: Path, prompt: str, ref: str) -> tuple[str, str, bool]:
     """Resolve ``<prompt>@<ref>`` to ``(sha, display_ref, is_mutable)``.
 
