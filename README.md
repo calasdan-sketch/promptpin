@@ -1,17 +1,61 @@
-# promptpin
+<!-- Image URLs are absolute on purpose: GitHub resolves relative paths, PyPI does not. -->
+![promptpin: Git-native prompt versions, pins and deploys.](https://raw.githubusercontent.com/calasdan-sketch/promptpin/master/docs/brand/promptpin-banner.png)
 
-**Git-native prompt registry.** Your prompts live as files in your repo.
-Versions are git commits, releases are namespaced tags, and deployments are
-pins in a committed `promptpin.lock` file. Local-first: no server, no vendor
-database, nothing on your request hot path.
+**Keep your prompts as files in your own git repo: versions are commits and tags, and deployments are pins in a committed `promptpin.lock`.**
 
 ```bash
-pip install promptpin
-promptpin init
-# edit prompts/greeter.yaml, commit it
-promptpin release greeter              # tags promptpin/greeter@v1
-promptpin deploy greeter@v1 --env production
+pip install promptpin && promptpin init
 ```
+
+Needs Python 3.9 or newer and git. Local-first: no server, no vendor database, nothing on your request hot path. Run it inside a git repo.
+
+```text
+$ promptpin init
+wrote promptpin.yaml
+wrote example prompts\greeter.yaml
+wrote .gitignore
+
+next steps:
+  1. edit prompts/greeter.yaml, then: git add -A && git commit -m 'add greeter'
+  2. promptpin release greeter            # tags promptpin/greeter@v1
+  3. promptpin deploy greeter@v1 --env staging
+$ promptpin validate
+all prompts valid
+$ promptpin release greeter
+released greeter@v1 → promptpin/greeter@v1 (06d43c4)
+  model=gpt-4o-mini params={'temperature': 0.7}
+deploy it: promptpin deploy greeter@v1 --env <env>
+$ promptpin deploy greeter@v1 --env production
+pinned greeter@promptpin/greeter@v1 → 06d43c4 on production
+  previous: (none — first deploy)
+  model=gpt-4o-mini
+  committed promptpin.lock as 79c4fed
+$ promptpin status
+## production
+  greeter                  v1           06d43c4  gpt-4o-mini        by demo 2026-11-27T20:28:01Z
+$ promptpin history --env production
+2026-11-27 20:28 UTC  production   greeter              promptpin/greeter@v1     → 06d43c4 by demo
+```
+
+*Real output from a throwaway repo (also in [docs/brand/demo-transcript.txt](https://github.com/calasdan-sketch/promptpin/blob/master/docs/brand/demo-transcript.txt)). The `init` step also printed its next-steps list, so you can follow along without this README.*
+
+- **Versions are git.** A prompt is one file in `prompts/`; a release is a namespaced tag like `promptpin/greeter@v1`; `git blame` is your audit trail.
+- **Deploys are pins.** `promptpin deploy` writes the resolved SHA into `promptpin.lock` per environment. `rollback` re-pins the previous SHA. Optional gates can require recorded eval scores first.
+- **Serving is a file.** Your app loads an exported bundle (hash-checked against the pin) and can log which SHA served each request.
+
+[![PyPI](https://img.shields.io/pypi/v/promptpin)](https://pypi.org/project/promptpin/)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Python](https://img.shields.io/pypi/pyversions/promptpin)
+
+---
+
+## Limits up front
+
+- Eval scores are recorded evidence, not proof; the deploy ledger and eval store are local to one machine (`.promptpin/state.db`).
+- No hosted UI, no prompt composition, no automatic eval runs, no RBAC.
+- Secret scanning in `validate` is a best-effort heuristic. The serving log has no automatic rotation.
+
+The full list is under [Limitations (honest)](#limitations-honest).
 
 ## Why not Langfuse / PromptLayer / Maxim?
 

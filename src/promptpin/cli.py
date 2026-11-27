@@ -525,11 +525,21 @@ def cmd_audit(args) -> int:
 # ----------------------------------------------------------------- parser ---
 
 
+EPILOG = """first run (inside a git repo):
+  promptpin init                                  scaffold config + an example prompt
+  promptpin release greeter                       tag the committed prompt as v1
+  promptpin deploy greeter@v1 --env production    pin v1 to an env
+  promptpin status                                see what is pinned where
+"""
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="promptpin",
         description="Git-native prompt registry: version prompts with git, "
         "pin versions to envs, log what served, diff with evals attached.",
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--repo", help="repo path (default: cwd)")
     sub = p.add_subparsers(dest="cmd", required=True)

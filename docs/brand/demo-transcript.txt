@@ -1,0 +1,25 @@
+$ promptpin init
+wrote promptpin.yaml
+wrote example prompts\greeter.yaml
+wrote .gitignore
+
+next steps:
+  1. edit prompts/greeter.yaml, then: git add -A && git commit -m 'add greeter'
+  2. promptpin release greeter            # tags promptpin/greeter@v1
+  3. promptpin deploy greeter@v1 --env staging
+$ promptpin validate
+all prompts valid
+$ promptpin release greeter
+released greeter@v1 → promptpin/greeter@v1 (06d43c4)
+  model=gpt-4o-mini params={'temperature': 0.7}
+deploy it: promptpin deploy greeter@v1 --env <env>
+$ promptpin deploy greeter@v1 --env production
+pinned greeter@promptpin/greeter@v1 → 06d43c4 on production
+  previous: (none — first deploy)
+  model=gpt-4o-mini
+  committed promptpin.lock as 79c4fed
+$ promptpin status
+## production
+  greeter                  v1           06d43c4  gpt-4o-mini        by demo 2026-11-27T20:28:01Z
+$ promptpin history --env production
+2026-11-27 20:28 UTC  production   greeter              promptpin/greeter@v1     → 06d43c4 by demo
