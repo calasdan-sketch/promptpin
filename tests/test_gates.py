@@ -8,11 +8,7 @@ from promptpin.config import Config
 from promptpin.errors import DeployError
 from tests.conftest import CLASSIFIER_V2, commit_prompt, release
 
-GATES = (
-    "deploy_gates:\n"
-    "  production:\n"
-    "    - {suite: nightly, metric: accuracy, min: 0.9}\n"
-)
+GATES = "deploy_gates:\n  production:\n    - {suite: nightly, metric: accuracy, min: 0.9}\n"
 
 
 def _gated(repo, extra=""):
@@ -25,8 +21,15 @@ def _eval(repo, sha, value, metric="accuracy", suite="nightly"):
     conn = statedb.connect(repo)
     try:
         statedb.record_eval(
-            conn, prompt="classifier", ref="v1", resolved_sha=sha, suite=suite,
-            dataset_sha="ds", metric=metric, value=value, recorded_by="t",
+            conn,
+            prompt="classifier",
+            ref="v1",
+            resolved_sha=sha,
+            suite=suite,
+            dataset_sha="ds",
+            metric=metric,
+            value=value,
+            recorded_by="t",
         )
     finally:
         conn.close()
@@ -70,10 +73,18 @@ def test_ungated_env_deploys_freely(prompt_repo):
 
 def test_override_deploys_and_records_reason(prompt_repo, capsys):
     _gated(prompt_repo)
-    code = main([
-        "--repo", str(prompt_repo), "deploy", "classifier@v1", "--env", "production",
-        "--override-gate", "hotfix, evals tomorrow",
-    ])
+    code = main(
+        [
+            "--repo",
+            str(prompt_repo),
+            "deploy",
+            "classifier@v1",
+            "--env",
+            "production",
+            "--override-gate",
+            "hotfix, evals tomorrow",
+        ]
+    )
     assert code == 0
     pin = deploys.read_lock(prompt_repo)["production"]["classifier"]
     assert "gate override: hotfix, evals tomorrow" in pin.note
@@ -90,12 +101,15 @@ def test_empty_override_reason_rejected(prompt_repo):
         deploys.deploy(prompt_repo, "classifier", "v1", "production", override_gate="  ")
 
 
-@pytest.mark.parametrize("bad", [
-    "deploy_gates: [1]\n",
-    "deploy_gates:\n  production: {suite: s}\n",
-    "deploy_gates:\n  production:\n    - {suite: s, metric: m}\n",
-    "deploy_gates:\n  production:\n    - {suite: s, metric: m, min: high}\n",
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "deploy_gates: [1]\n",
+        "deploy_gates:\n  production: {suite: s}\n",
+        "deploy_gates:\n  production:\n    - {suite: s, metric: m}\n",
+        "deploy_gates:\n  production:\n    - {suite: s, metric: m, min: high}\n",
+    ],
+)
 def test_bad_gate_config_rejected(tmp_path, bad):
     (tmp_path / "promptpin.yaml").write_text(bad, encoding="utf-8")
     with pytest.raises(ValueError, match="deploy_gates"):

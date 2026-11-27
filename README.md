@@ -162,7 +162,7 @@ text = render_template(p["template"], ticket_text=ticket)
 
 response = llm.chat(model=p["model"], **p["params"], messages=[{"role": "user", "content": text}])
 
-log_serve("./state.db", prompt="classifier", sha=p["sha"],
+log_serve(".promptpin/state.db", prompt="classifier", sha=p["sha"],
           model=p["model"], request_id=req.id, latency_ms=elapsed_ms)
 ```
 
@@ -173,6 +173,10 @@ call. Your numbers depend on disk and OS; measure before putting it on a hot
 path, and use `sample_rate` to log a fraction of requests. It never raises on
 storage errors and waits at most ~50 ms for a locked database: it warns and
 returns `False`, so a logging problem cannot break the request.
+
+`promptpin log stats` reads `.promptpin/state.db` inside the repo it is run from,
+so that is the path used above. If your app runs elsewhere, log to a file there and
+copy it to that path before running the stats command; promptpin does not collect it for you.
 
 ```bash
 promptpin log stats --prompt classifier --env production --since 24h

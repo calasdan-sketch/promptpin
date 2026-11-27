@@ -171,3 +171,14 @@ def test_error_for_missing_commits_says_how_to_fix(tmp_path, capsys):
     err = capsys.readouterr().err
     assert rc == 1
     assert "git add -A" in err and "git commit" in err
+
+
+def test_version_flag(capsys):
+    import pytest
+
+    import promptpin
+
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
+    assert promptpin.__version__ in capsys.readouterr().out

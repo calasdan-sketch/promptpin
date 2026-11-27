@@ -7,7 +7,7 @@ import datetime
 import sys
 from pathlib import Path
 
-from promptpin import deploys, gitutil, registry, statedb
+from promptpin import __version__, deploys, gitutil, registry, statedb
 from promptpin import diff as diffmod
 from promptpin import validate as validatemod
 from promptpin.config import (
@@ -541,6 +541,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    p.add_argument("--version", action="version", version=f"promptpin {__version__}")
     p.add_argument("--repo", help="repo path (default: cwd)")
     sub = p.add_subparsers(dest="cmd", required=True)
 

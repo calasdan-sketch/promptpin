@@ -73,8 +73,10 @@ def resolve_ref(repo: Path, ref: str) -> tuple[str, bool]:
     sha = proc.stdout.strip()
 
     # A ref is mutable if it is not a tag and not a raw SHA.
-    is_sha = len(ref) >= 4 and sha.startswith(ref.lower()) and all(
-        c in "0123456789abcdef" for c in ref.lower()
+    is_sha = (
+        len(ref) >= 4
+        and sha.startswith(ref.lower())
+        and all(c in "0123456789abcdef" for c in ref.lower())
     )
     tag_proc = _run(repo, "tag", "--points-at", sha)
     is_tag = ref in tag_proc.stdout.split()
