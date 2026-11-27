@@ -77,7 +77,9 @@ def load_bundle(bundle_dir: str | Path) -> dict:
     for name, meta in (manifest.get("prompts") or {}).items():
         path = (bundle_dir / meta["file"]).resolve()
         if not path.is_relative_to(root):
-            raise ValueError(f"bundle file for {name!r} points outside the bundle: {meta['file']!r}")
+            raise ValueError(
+                f"bundle file for {name!r} points outside the bundle: {meta['file']!r}"
+            )
         template = path.read_text(encoding="utf-8")
         digest = hashlib.sha256(template.encode("utf-8")).hexdigest()
         if digest != meta["template_sha256"]:

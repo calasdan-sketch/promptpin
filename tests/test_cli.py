@@ -159,7 +159,7 @@ def test_non_utf8_console_does_not_crash_or_garble(prompt_repo, monkeypatch):
     rc = main(["--repo", str(prompt_repo), "release", "classifier"])
     sys.stdout.flush()
     assert rc == 0
-    assert "classifier@v1".encode() in raw.getvalue()
+    assert b"classifier@v1" in raw.getvalue()
 
 
 def test_error_for_missing_commits_says_how_to_fix(tmp_path, capsys):
