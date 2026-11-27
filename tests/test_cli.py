@@ -147,3 +147,27 @@ def test_cli_diff_end_to_end(prompt_repo, capsys):
     assert rc == 0
     assert "=== template ===" in out
     assert "params.temperature" in out
+
+
+def test_non_utf8_console_does_not_crash_or_garble(prompt_repo, monkeypatch):
+    """Windows pipes default to cp1252; arrows and dashes in output must not crash."""
+    import io
+    import sys
+
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252", errors="strict"))
+    rc = main(["--repo", str(prompt_repo), "release", "classifier"])
+    sys.stdout.flush()
+    assert rc == 0
+    assert "classifier@v1".encode() in raw.getvalue()
+
+
+def test_error_for_missing_commits_says_how_to_fix(tmp_path, capsys):
+    import subprocess
+
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    assert main(["--repo", str(tmp_path), "init"]) == 0
+    rc = main(["--repo", str(tmp_path), "release", "greeter"])
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert "git add -A" in err and "git commit" in err

@@ -54,7 +54,9 @@ def ensure_repo(repo: Path) -> Path:
 def head_sha(repo: Path) -> str:
     proc = _run(repo, "rev-parse", "HEAD")
     if proc.returncode != 0:
-        raise NotAGitRepoError("no commits yet — commit your prompts first")
+        raise NotAGitRepoError(
+            "no commits yet. Commit your prompts first: git add -A && git commit -m 'add prompts'"
+        )
     return proc.stdout.strip()
 
 

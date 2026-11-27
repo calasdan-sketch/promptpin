@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "promptpin"
-version = "0.1.1"
+version = "0.1.2"
 description = "Git-native prompt registry: version prompts with git, pin versions to envs, log what served, diff with evals attached."
 readme = "README.md"
 requires-python = ">=3.9"

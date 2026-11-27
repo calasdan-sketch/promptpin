@@ -225,7 +225,7 @@ evals, serving log) and the deploy mutex.
 
 ```bash
 pip install -e ".[dev]"
-pytest
+pytest          # ~90 s: it runs real git and SQLite
 ruff check src tests
 ruff format --check src tests
 ```
