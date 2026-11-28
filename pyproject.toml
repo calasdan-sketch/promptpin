@@ -9,7 +9,7 @@ description = "Git-native prompt registry: version prompts with git, pin version
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "Calas Automations Inc.", email = "calasdan-sketch@users.noreply.github.com" }]
+authors = [{ name = "Calas Automations Inc.", email = "office@calasautomations.com" }]
 keywords = ["prompts", "llm", "versioning", "git", "mlops", "prompt-management", "agents"]
 classifiers = [
     "Development Status :: 4 - Beta",
